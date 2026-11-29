@@ -16,10 +16,25 @@ qtidisplay_cc_defaults {
     },
 }
 
+qtidisplay_cc_defaults {
+    name: "libsdmcore_xiaomi_cwb_notifier_defaults",
+    soong_config_variables: {
+        xiaomi_cwb_notifier: {
+            cflags: ["-DTARGET_USES_XIAOMI_CWB_NOTIFIER"],
+            srcs: ["cwb_notifier.cpp"],
+            shared_libs: [
+                "libhidlbase",
+                "//hardware/xiaomi:vendor.xiaomi.sensor.citsensorservice@2.0",
+            ],
+        },
+    },
+}
+
 cc_library_shared {
     name: "libsdmcore",
     defaults: [
         "qtidisplay_defaults",
+        "libsdmcore_xiaomi_cwb_notifier_defaults",
         "libsdmcore_xiaomi_displayfeature_defaults",
     ],
     sanitize: {

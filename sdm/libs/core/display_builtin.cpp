@@ -239,10 +239,20 @@ DisplayError DisplayBuiltIn::Init() {
   NoiseInit();
   InitCWBBuffer();
 
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  // The light sensor sits under the primary panel.
+  if (IsPrimaryDisplayLocked()) {
+    cwb_notifier_ = std::make_unique<CwbNotifier>();
+  }
+#endif
+
   return error;
 }
 
 DisplayError DisplayBuiltIn::Deinit() {
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  std::unique_ptr<CwbNotifier> cwb_notifier;
+#endif
   {
     ClientLock lock(disp_mutex_);
 
@@ -253,6 +263,11 @@ DisplayError DisplayBuiltIn::Deinit() {
 
     dpps_info_.Deinit();
 
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+    // Destroy outside the lock, its worker may be blocked on citsensorservice.
+    cwb_notifier = std::move(cwb_notifier_);
+#endif
+
     if (demura_) {
       SetDemuraIntfStatus(false);
 
@@ -261,6 +276,9 @@ DisplayError DisplayBuiltIn::Deinit() {
       }
     }
   }
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  cwb_notifier.reset();
+#endif
   return DisplayBase::Deinit();
 }
 
@@ -2638,6 +2656,11 @@ DisplayError DisplayBuiltIn::ChangeFps() {
   }
 
   bool idle_screen = GetUpdatingAppLayersCount(disp_layer_stack_.stack) == 0;
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  if (!idle_screen && cwb_notifier_) {
+    cwb_notifier_->NotifyFrameUpdate();
+  }
+#endif
   if (!disp_layer_stack_.stack->force_refresh_rate && IdleFallbackLowerFps(idle_screen)
       && !enable_qsync_idle_) {
     refresh_rate = hw_panel_info_.min_fps;

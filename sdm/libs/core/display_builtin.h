@@ -44,6 +44,9 @@
 #include <string>
 #include <vector>
 
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+#include "cwb_notifier.h"
+#endif
 #include "display_base.h"
 #include "drm_interface.h"
 #include "hw_events_interface.h"
@@ -246,6 +249,9 @@ class DisplayBuiltIn : public DisplayBase, HWEventHandler, DppsPropIntf {
   bool IdleFallbackLowerFps(bool idle_screen);
 
   const uint32_t kPuTimeOutMs = 1000;
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  std::unique_ptr<CwbNotifier> cwb_notifier_;
+#endif
   std::vector<HWEvent> event_list_;
   bool avr_prop_disabled_ = false;
   bool switch_to_cmd_ = false;
