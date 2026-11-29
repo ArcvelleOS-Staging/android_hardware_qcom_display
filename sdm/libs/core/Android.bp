@@ -1,6 +1,27 @@
+soong_config_module_type_import {
+    from: "hardware/qcom/display/Android.bp",
+    module_types: ["qtidisplay_cc_defaults"],
+}
+
+qtidisplay_cc_defaults {
+    name: "libsdmcore_xiaomi_displayfeature_defaults",
+    soong_config_variables: {
+        xiaomi_displayfeature: {
+            srcs: ["display_feature_client.cpp"],
+            shared_libs: [
+                "libhidlbase",
+                "//hardware/xiaomi:vendor.xiaomi.hardware.displayfeature@1.0",
+            ],
+        },
+    },
+}
+
 cc_library_shared {
     name: "libsdmcore",
-    defaults: ["qtidisplay_defaults"],
+    defaults: [
+        "qtidisplay_defaults",
+        "libsdmcore_xiaomi_displayfeature_defaults",
+    ],
     sanitize: {
         integer_overflow: true,
     },

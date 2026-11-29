@@ -1966,6 +1966,10 @@ DisplayError DisplayBase::SetDisplayState(DisplayState state, bool teardown,
       }
     }
     comp_manager_->SetDisplayState(display_comp_ctx_, state, sync_points);
+#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
+    CoreInterface::HandleDisplayRequest(IsPrimaryDisplayLocked() ? 0 : 1,
+                                        kDisplayFeatureDisplayState, state);
+#endif
   }
   DLOGI("active %d-%d state %d-%d pending_power_state_ %d", active, active_, state, state_,
         pending_power_state_);

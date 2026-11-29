@@ -265,6 +265,13 @@ HWC2::Error HWCColorModeStc::ApplyCurrentColorModeWithRenderIntent(bool hdr_pres
       return HWC2::Error::None;
   }
 
+#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
+  if (hdr_present != (curr_dynamic_range_ == kHdrType)) {
+    CoreInterface::HandleDisplayRequest(display_intf_->IsPrimaryDisplay() ? 0 : 1,
+                                        kDisplayFeatureHdrState, hdr_present ? 1 : 0);
+  }
+#endif
+
   curr_dynamic_range_ = (hdr_present) ? kHdrType : kSdrType;
   int32_t ret = 0;
   snapdragoncolor::ColorMode mode;

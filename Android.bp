@@ -12,12 +12,14 @@ soong_config_module_type {
         "var3",
         "panel_dimension_extra_precision",
         "sdmcore_has_is_display_hw_available_func",
+        "xiaomi_displayfeature",
     ],
     properties: [
         "cflags",
         "enabled",
         "srcs",
         "header_libs",
+        "shared_libs",
     ],
 }
 
@@ -115,6 +117,9 @@ qtidisplay_cc_defaults {
         },
         sdmcore_has_is_display_hw_available_func: {
             cflags: ["-DSDMCORE_HAS_IS_DISPLAY_HW_AVAILABLE_FUNC"],
+        },
+        xiaomi_displayfeature: {
+            cflags: ["-DTARGET_USES_XIAOMI_DISPLAYFEATURE"],
         },
     },
 }

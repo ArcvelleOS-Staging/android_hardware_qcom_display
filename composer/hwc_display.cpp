@@ -676,6 +676,9 @@ void HWCDisplay::BuildLayerStack() {
   layer_stack_.flags.layer_id_support = true;
   layer_stack_.solid_fill_enabled = solid_fill_enable_;
   layer_stack_.tonemapper_active = tone_mapper_ && tone_mapper_->IsActive();
+#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
+  bool p3_layer_present = false;
+#endif
 
   DTRACE_SCOPED();
   // Add one layer for fb target
@@ -754,6 +757,15 @@ void HWCDisplay::BuildLayerStack() {
       layer_stack_.flags.hdr_present = true;
     }
 
+#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
+    // Non-HDR DCI-P3 content.
+    if (layer->input_buffer.color_metadata.colorPrimaries == ColorPrimaries_DCIP3 &&
+        layer->input_buffer.color_metadata.transfer != Transfer_SMPTE_ST2084 &&
+        layer->input_buffer.color_metadata.transfer != Transfer_HLG) {
+      p3_layer_present = true;
+    }
+#endif
+
     if (game_supported_ && (hwc_layer->GetType() == kLayerGame) && !hdr_layer) {
       layer->flags.is_game = true;
       layer->input_buffer.flags.game = true;
@@ -825,6 +837,14 @@ void HWCDisplay::BuildLayerStack() {
     layer->geometry_changes = hwc_layer->GetGeometryChanges();
     layer_stack_.layers.push_back(layer);
   }
+
+#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
+  if (p3_layer_present != p3_layer_notified_) {
+    CoreInterface::HandleDisplayRequest(id_ != 0 ? 1 : 0, kDisplayFeature10BitState,
+                                        p3_layer_present ? 1 : 0);
+    p3_layer_notified_ = p3_layer_present;
+  }
+#endif
 
   // TODO(user): Set correctly when SDM supports geometry_changes as bitmask
 

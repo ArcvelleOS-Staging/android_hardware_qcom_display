@@ -126,6 +126,23 @@ struct HWDisplayInfo {
 */
 typedef std::map<int32_t, HWDisplayInfo> HWDisplaysInfo;
 
+#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
+/*! @brief Feature IDs understood by the Xiaomi displayfeature HAL.
+
+  @details These are the low byte of the first argument of
+  vendor.xiaomi.hardware.displayfeature@1.0::IDisplayFeature::sendMessage(). They match the IDs
+  the stock Xiaomi composer sends; displayfeature ignores IDs it does not handle.
+
+  @sa CoreInterface::HandleDisplayRequest
+*/
+enum DisplayFeatureMessage {
+  kDisplayFeatureHdrState = 10,      //!< HDR_STATE: value 1 = HDR mode applied, 0 = SDR.
+  kDisplayFeatureDisplayState = 13,  //!< NOTIFY_DISPLAY_STATE: value is the DisplayState.
+  kDisplayFeature10BitState = 33,    //!< NOTIFY_10BIT_STATE: value 1 = DCI-P3 (non-HDR) content
+                                     //!< present in the layer stack, 0 = absent.
+};
+#endif  // TARGET_USES_XIAOMI_DISPLAYFEATURE
+
 /*! @brief Display core interface.
 
   @details This class defines display core interfaces. It contains methods which client shall use
@@ -175,6 +192,19 @@ class CoreInterface {
     @sa CreateCore
   */
   static DisplayError DestroyCore();
+
+#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
+  /*! @brief Method to notify the Xiaomi displayfeature HAL about a display event.
+
+    @details Sends IDisplayFeature::sendMessage((display_index << 16) | message, value, "").
+    This is a oneway call and a no-op while the displayfeature HAL is not running.
+
+    @param[in] display_index 0 for the primary display, 1 for the secondary display.
+    @param[in] message \link DisplayFeatureMessage \endlink
+    @param[in] value Message specific value.
+  */
+  static void HandleDisplayRequest(int32_t display_index, int32_t message, int32_t value);
+#endif  // TARGET_USES_XIAOMI_DISPLAYFEATURE
 
   /*! @brief Method to reserve a display device for a given type.
     @return \link DisplayError \endlink
