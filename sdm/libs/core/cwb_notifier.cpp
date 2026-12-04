@@ -29,7 +29,7 @@ namespace {
 constexpr char kCaptureIntervalProp[] = "ro.vendor.cwb.timeout";
 constexpr int kDefaultCaptureIntervalMs = 300;
 
-constexpr std::chrono::milliseconds kScreenIdleTimeout(150);
+constexpr std::chrono::nanoseconds kScreenIdleTimeout = std::chrono::milliseconds(150);
 constexpr uint32_t kMinBurstFrames = 5;
 
 // citsensorservice only looks at data[1], the request.
@@ -107,16 +107,23 @@ CwbNotifier::~CwbNotifier() {
 
 void CwbNotifier::NotifyFrameUpdate() {
   int64_t now = android::elapsedRealtimeNano();
+  bool wake = false;
 
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    burst_frames_++;
+    // The worker times idle from last_frame_ns_, so only wake it to start a burst or capture.
+    wake = burst_frames_++ == 0;
+    last_frame_ns_ = now;
     if (now - last_capture_ns_ > capture_interval_ns_) {
       last_capture_ns_ = now;
       capture_pending_ = true;
+      wake = true;
     }
   }
-  cv_.notify_one();
+
+  if (wake) {
+    cv_.notify_one();
+  }
 }
 
 void CwbNotifier::WorkerLoop() {
@@ -136,9 +143,10 @@ void CwbNotifier::WorkerLoop() {
       continue;
     }
 
-    uint32_t frames = burst_frames_;
-    if (cv_.wait_for(lock, kScreenIdleTimeout,
-                     [&] { return exit_ || capture_pending_ || burst_frames_ != frames; })) {
+    int64_t idle_in_ns =
+        last_frame_ns_ + kScreenIdleTimeout.count() - android::elapsedRealtimeNano();
+    if (idle_in_ns > 0) {
+      cv_.wait_for(lock, std::chrono::nanoseconds(idle_in_ns));
       continue;
     }
 

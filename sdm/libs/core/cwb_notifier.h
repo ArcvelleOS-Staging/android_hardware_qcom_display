@@ -41,6 +41,7 @@ class CwbNotifier {
   bool exit_ = false;
   bool capture_pending_ = false;
   uint32_t burst_frames_ = 0;  // frames since the screen last went idle
+  int64_t last_frame_ns_ = 0;
   int64_t last_capture_ns_ = 0;
   int64_t capture_interval_ns_ = 0;
 };
