@@ -116,6 +116,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     vendor.display.enable_rc_support=1 \
     vendor.display.disable_sdr_histogram=1 \
     vendor.display.enable_hdr10_gpu_target=1 \
+    vendor.display.disable_compositor_tid_hint=1 \
     vendor.display.enable_display_extensions=1
 
 # Enable offline rotator for Bengal.
