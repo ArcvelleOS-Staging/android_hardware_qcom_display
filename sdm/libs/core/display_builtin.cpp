@@ -901,6 +901,12 @@ DisplayError DisplayBuiltIn::SetDisplayState(DisplayState state, bool teardown,
     return error;
   }
 
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  if (cwb_notifier_ && state != kStateOn) {
+    cwb_notifier_->Reset();
+  }
+#endif
+
   if (secure_event_ == kTUITransitionEnd && state == kStateOff) {
     SetPanelBrightness(cached_brightness_);
     pending_brightness_ = false;

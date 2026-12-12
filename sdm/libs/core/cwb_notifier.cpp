@@ -11,6 +11,7 @@
 #include <utils/debug.h>
 #include <vendor/xiaomi/sensor/citsensorservice/2.0/ICitSensorService.h>
 
+#include <algorithm>
 #include <chrono>
 
 #define __CLASS__ "CwbNotifier"
@@ -66,6 +67,13 @@ class CitSensorServiceClient : public hidl_death_recipient {
     return service_;
   }
 
+  void Invalidate(const sp<ICitSensorService> &service) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (service_ == service) {
+      service_ = nullptr;
+    }
+  }
+
   void serviceDied(uint64_t /* cookie */, const wp<IBase> & /* who */) override {
     std::lock_guard<std::mutex> lock(mutex_);
 
@@ -85,9 +93,10 @@ CwbNotifier::CwbNotifier() {
   char value[PROPERTY_VALUE_MAX] = {};
   int interval_ms = kDefaultCaptureIntervalMs;
   if (property_get(kCaptureIntervalProp, value, nullptr) > 0) {
-    interval_ms = atoi(value);
-    if (interval_ms < 0) {
-      interval_ms = kDefaultCaptureIntervalMs;
+    char *end = nullptr;
+    const long parsed = strtol(value, &end, 10);
+    if (end != value && *end == '\0' && parsed >= 0 && parsed <= INT32_MAX) {
+      interval_ms = static_cast<int>(parsed);
     }
   }
   capture_interval_ns_ = static_cast<int64_t>(interval_ms) * 1000000;
@@ -105,22 +114,35 @@ CwbNotifier::~CwbNotifier() {
   worker_.join();
 }
 
-void CwbNotifier::NotifyFrameUpdate() {
-  int64_t now = android::elapsedRealtimeNano();
-  bool wake = false;
-
+void CwbNotifier::Reset() {
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    // The worker times idle from last_frame_ns_, so only wake it to start a burst or capture.
-    wake = burst_frames_++ == 0;
-    last_frame_ns_ = now;
-    if (now - last_capture_ns_ > capture_interval_ns_) {
-      last_capture_ns_ = now;
-      capture_pending_ = true;
-      wake = true;
-    }
+    ++generation_;
+    burst_frames_ = 0;
+    capture_pending_ = false;
+    last_capture_ns_ = 0;
+    retries_ = 0;
+    retry_at_ns_ = 0;
   }
+  cv_.notify_one();
+}
 
+void CwbNotifier::NotifyFrameUpdate() {
+  bool wake = false;
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const int64_t now = android::elapsedRealtimeNano();
+    if (now - last_frame_ns_ >= kScreenIdleTimeout.count()) {
+      burst_frames_ = 0;
+    }
+    // Wake only for new work or when an idle capture becomes eligible.
+    wake = !capture_pending_ || burst_frames_ == kMinBurstFrames;
+    if (burst_frames_ <= kMinBurstFrames) {
+      ++burst_frames_;
+    }
+    last_frame_ns_ = now;
+    capture_pending_ = true;
+  }
   if (wake) {
     cv_.notify_one();
   }
@@ -128,42 +150,51 @@ void CwbNotifier::NotifyFrameUpdate() {
 
 void CwbNotifier::WorkerLoop() {
   std::unique_lock<std::mutex> lock(mutex_);
-
   while (!exit_) {
-    if (capture_pending_) {
-      capture_pending_ = false;
-      lock.unlock();
-      RequestCapture();
-      lock.lock();
-      continue;
-    }
-
-    if (burst_frames_ == 0) {
+    if (!capture_pending_) {
       cv_.wait(lock);
       continue;
     }
 
-    int64_t idle_in_ns =
-        last_frame_ns_ + kScreenIdleTimeout.count() - android::elapsedRealtimeNano();
-    if (idle_in_ns > 0) {
-      cv_.wait_for(lock, std::chrono::nanoseconds(idle_in_ns));
+    const int64_t now = android::elapsedRealtimeNano();
+    int64_t due = last_capture_ns_ ? last_capture_ns_ + capture_interval_ns_ : now;
+    if (burst_frames_ > kMinBurstFrames) {
+      due = std::min<int64_t>(due, last_frame_ns_ + kScreenIdleTimeout.count());
+    }
+    due = std::max(due, retry_at_ns_);
+    if (due > now) {
+      cv_.wait_for(lock, std::chrono::nanoseconds(due - now));
       continue;
     }
 
-    // The screen went idle.
-    if (burst_frames_ > kMinBurstFrames) {
-      capture_pending_ = true;
+    // Leave updates received during the binder call pending for the next interval.
+    capture_pending_ = false;
+    const uint64_t generation = generation_;
+    lock.unlock();
+    const bool sent = RequestCapture();
+    lock.lock();
+    if (generation != generation_) {
+      continue;
     }
-    burst_frames_ = 0;
+    last_capture_ns_ = now;
+    if (!sent && retries_ < 3) {
+      // The vendor service starts in late_start. Do not wait for another animation.
+      retry_at_ns_ = android::elapsedRealtimeNano() + (300000000LL << retries_);
+      ++retries_;
+      capture_pending_ = true;
+    } else {
+      retry_at_ns_ = 0;
+      retries_ = 0;
+    }
   }
 }
 
-void CwbNotifier::RequestCapture() {
+bool CwbNotifier::RequestCapture() {
   static sp<CitSensorServiceClient> client = new CitSensorServiceClient();
 
   sp<ICitSensorService> service = client->GetService();
   if (service == nullptr) {
-    return;
+    return false;
   }
 
   oem_msg msg = {};
@@ -175,7 +206,10 @@ void CwbNotifier::RequestCapture() {
   auto ret = service->msg_transfer(msg, [](const oem_msg & /* result */) {});
   if (!ret.isOk()) {
     DLOGW("Failed to request CWB capture from citsensorservice: %s", ret.description().c_str());
+    client->Invalidate(service);
+    return false;
   }
+  return true;
 }
 
 }  // namespace sdm

@@ -18,8 +18,8 @@ namespace sdm {
  * sensor through CWB, as the stock clientRGBNotifier (libclient2slpi.notifier.so) does:
  *
  *  - on the first frame after ro.vendor.cwb.timeout ms (300 by default) without a capture, and
- *  - once the screen goes idle (no frame for 150 ms), if more than 5 frames were shown since the
- *    last time it went idle.
+ *  - after 150 ms idle for longer bursts. Short bursts keep their last pending update
+ *    until the normal capture interval expires.
  *
  * Captures are requested from a worker thread, so NotifyFrameUpdate() never blocks on binder.
  */
@@ -30,17 +30,21 @@ class CwbNotifier {
 
   // Call for every frame that has updating app layers.
   void NotifyFrameUpdate();
+  void Reset();
 
  private:
   void WorkerLoop();
-  void RequestCapture();
+  bool RequestCapture();
 
   std::mutex mutex_;
   std::condition_variable cv_;
   std::thread worker_;
   bool exit_ = false;
   bool capture_pending_ = false;
-  uint32_t burst_frames_ = 0;  // frames since the screen last went idle
+  uint32_t burst_frames_ = 0;
+  uint64_t generation_ = 0;
+  int64_t retry_at_ns_ = 0;
+  uint32_t retries_ = 0;
   int64_t last_frame_ns_ = 0;
   int64_t last_capture_ns_ = 0;
   int64_t capture_interval_ns_ = 0;
