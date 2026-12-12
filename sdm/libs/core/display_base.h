@@ -366,6 +366,10 @@ class DisplayBase : public DisplayInterface {
   CompManager *comp_manager_ = NULL;
   DisplayState state_ = kStateOff;
   bool active_ = false;
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  // The caller owns the layer stack and may reuse it during an asynchronous commit.
+  bool cwb_content_updated_ = false;
+#endif
   Handle hw_device_ = 0;
   Handle display_comp_ctx_ = 0;
   DispLayerStack disp_layer_stack_;

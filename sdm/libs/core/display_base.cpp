@@ -1541,6 +1541,10 @@ DisplayError DisplayBase::PerformHwCommit(HWLayersInfo *hw_layers_info) {
   DTRACE_SCOPED();
   DisplayError error = PerformCommit(hw_layers_info);
   if (error != kErrorNone) {
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+    // PostCommit can also run after a failed commit followed by a successful flush.
+    cwb_content_updated_ = false;
+#endif
     DLOGE("Commit IOCTL failed %d", error);
     CleanupOnError();
     DLOGI("Triggering flush to release fences");

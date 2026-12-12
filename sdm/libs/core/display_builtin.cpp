@@ -750,6 +750,13 @@ DisplayError DisplayBuiltIn::SetUpCommit(LayerStack *layer_stack) {
   last_panel_mode_ = hw_panel_info_.mode;
   PreCommit(layer_stack);
 
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  // Snapshot before SetUpCommit transfers output_buffer ownership. Exclude readback
+  // frames so the sensor's own writeback cannot trigger another request.
+  cwb_content_updated_ = cwb_notifier_ && !layer_stack->output_buffer &&
+                         !layer_stack->flags.secure_present &&
+                         GetUpdatingAppLayersCount(layer_stack) != 0;
+#endif
   return DisplayBase::SetUpCommit(layer_stack);
 }
 
@@ -762,7 +769,15 @@ DisplayError DisplayBuiltIn::CommitLocked(LayerStack *layer_stack) {
 }
 
 DisplayError DisplayBuiltIn::PostCommit(HWLayersInfo *hw_layers_info) {
+#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
+  const DisplayError post_error = DisplayBase::PostCommit(hw_layers_info);
+  if (cwb_notifier_ && cwb_content_updated_ && post_error == kErrorNone && state_ == kStateOn) {
+    cwb_notifier_->NotifyFrameUpdate();
+  }
+  cwb_content_updated_ = false;
+#else
   DisplayBase::PostCommit(hw_layers_info);
+#endif
   // Mutex scope
   {
     lock_guard<recursive_mutex> obj(brightness_lock_);
@@ -2656,11 +2671,6 @@ DisplayError DisplayBuiltIn::ChangeFps() {
   }
 
   bool idle_screen = GetUpdatingAppLayersCount(disp_layer_stack_.stack) == 0;
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-  if (!idle_screen && cwb_notifier_) {
-    cwb_notifier_->NotifyFrameUpdate();
-  }
-#endif
   if (!disp_layer_stack_.stack->force_refresh_rate && IdleFallbackLowerFps(idle_screen)
       && !enable_qsync_idle_) {
     refresh_rate = hw_panel_info_.min_fps;
