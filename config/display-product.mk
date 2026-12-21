@@ -116,7 +116,6 @@ PRODUCT_PROPERTY_OVERRIDES += \
     vendor.display.enable_rc_support=1 \
     vendor.display.disable_sdr_histogram=1 \
     vendor.display.enable_hdr10_gpu_target=1 \
-    vendor.display.disable_compositor_tid_hint=1 \
     vendor.display.enable_display_extensions=1
 
 # Enable offline rotator for Bengal.
@@ -216,7 +215,7 @@ endif
 SOONG_CONFIG_NAMESPACES += qtidisplay
 
 # Soong Keys
-SOONG_CONFIG_qtidisplay := drmpp headless llvmsa gralloc4 displayconfig_enabled udfps default var1 var2 var3 panel_dimension_extra_precision sdmcore_has_is_display_hw_available_func xiaomi_cwb_notifier xiaomi_displayfeature
+SOONG_CONFIG_qtidisplay := drmpp headless llvmsa gralloc4 displayconfig_enabled udfps default var1 var2 var3 panel_dimension_extra_precision sdmcore_has_is_display_hw_available_func
 
 # Soong Values
 SOONG_CONFIG_qtidisplay_drmpp := true
@@ -231,8 +230,6 @@ SOONG_CONFIG_qtidisplay_var2 := false
 SOONG_CONFIG_qtidisplay_var3 := false
 SOONG_CONFIG_qtidisplay_panel_dimension_extra_precision := false
 SOONG_CONFIG_qtidisplay_sdmcore_has_is_display_hw_available_func := true
-SOONG_CONFIG_qtidisplay_xiaomi_cwb_notifier := false
-SOONG_CONFIG_qtidisplay_xiaomi_displayfeature := false
 
 ifeq ($(call is-vendor-board-platform,QCOM),true)
     SOONG_CONFIG_qtidisplay_displayconfig_enabled := true

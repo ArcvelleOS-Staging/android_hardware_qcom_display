@@ -261,10 +261,6 @@ class HWCDisplay : public DisplayEventHandler {
     return false;
   }
 
-  virtual bool HasOverridenDozeMode(void) {
-    return false;
-  }
-
   virtual bool HasSmartPanelConfig(void) {
     return false;
   }
@@ -667,9 +663,6 @@ class HWCDisplay : public DisplayEventHandler {
   bool draw_method_set_ = false;
   bool client_target_3_1_set_ = false;
   bool is_client_up_ = false;
-#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
-  bool p3_layer_notified_ = false;
-#endif
 };
 
 inline int HWCDisplay::Perform(uint32_t operation, ...) {

@@ -1541,10 +1541,6 @@ DisplayError DisplayBase::PerformHwCommit(HWLayersInfo *hw_layers_info) {
   DTRACE_SCOPED();
   DisplayError error = PerformCommit(hw_layers_info);
   if (error != kErrorNone) {
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-    // PostCommit can also run after a failed commit followed by a successful flush.
-    cwb_content_updated_ = false;
-#endif
     DLOGE("Commit IOCTL failed %d", error);
     CleanupOnError();
     DLOGI("Triggering flush to release fences");
@@ -1970,10 +1966,6 @@ DisplayError DisplayBase::SetDisplayState(DisplayState state, bool teardown,
       }
     }
     comp_manager_->SetDisplayState(display_comp_ctx_, state, sync_points);
-#ifdef TARGET_USES_XIAOMI_DISPLAYFEATURE
-    CoreInterface::HandleDisplayRequest(IsPrimaryDisplayLocked() ? 0 : 1,
-                                        kDisplayFeatureDisplayState, state);
-#endif
   }
   DLOGI("active %d-%d state %d-%d pending_power_state_ %d", active, active_, state, state_,
         pending_power_state_);

@@ -239,20 +239,10 @@ DisplayError DisplayBuiltIn::Init() {
   NoiseInit();
   InitCWBBuffer();
 
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-  // The light sensor sits under the primary panel.
-  if (IsPrimaryDisplayLocked()) {
-    cwb_notifier_ = std::make_unique<CwbNotifier>();
-  }
-#endif
-
   return error;
 }
 
 DisplayError DisplayBuiltIn::Deinit() {
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-  std::unique_ptr<CwbNotifier> cwb_notifier;
-#endif
   {
     ClientLock lock(disp_mutex_);
 
@@ -263,11 +253,6 @@ DisplayError DisplayBuiltIn::Deinit() {
 
     dpps_info_.Deinit();
 
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-    // Destroy outside the lock, its worker may be blocked on citsensorservice.
-    cwb_notifier = std::move(cwb_notifier_);
-#endif
-
     if (demura_) {
       SetDemuraIntfStatus(false);
 
@@ -276,9 +261,6 @@ DisplayError DisplayBuiltIn::Deinit() {
       }
     }
   }
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-  cwb_notifier.reset();
-#endif
   return DisplayBase::Deinit();
 }
 
@@ -750,13 +732,6 @@ DisplayError DisplayBuiltIn::SetUpCommit(LayerStack *layer_stack) {
   last_panel_mode_ = hw_panel_info_.mode;
   PreCommit(layer_stack);
 
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-  // Snapshot before SetUpCommit transfers output_buffer ownership. Exclude readback
-  // frames so the sensor's own writeback cannot trigger another request.
-  cwb_content_updated_ = cwb_notifier_ && !layer_stack->output_buffer &&
-                         !layer_stack->flags.secure_present &&
-                         GetUpdatingAppLayersCount(layer_stack) != 0;
-#endif
   return DisplayBase::SetUpCommit(layer_stack);
 }
 
@@ -769,15 +744,7 @@ DisplayError DisplayBuiltIn::CommitLocked(LayerStack *layer_stack) {
 }
 
 DisplayError DisplayBuiltIn::PostCommit(HWLayersInfo *hw_layers_info) {
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-  const DisplayError post_error = DisplayBase::PostCommit(hw_layers_info);
-  if (cwb_notifier_ && cwb_content_updated_ && post_error == kErrorNone && state_ == kStateOn) {
-    cwb_notifier_->NotifyFrameUpdate();
-  }
-  cwb_content_updated_ = false;
-#else
   DisplayBase::PostCommit(hw_layers_info);
-#endif
   // Mutex scope
   {
     lock_guard<recursive_mutex> obj(brightness_lock_);
@@ -900,12 +867,6 @@ DisplayError DisplayBuiltIn::SetDisplayState(DisplayState state, bool teardown,
   if (error != kErrorNone) {
     return error;
   }
-
-#ifdef TARGET_USES_XIAOMI_CWB_NOTIFIER
-  if (cwb_notifier_ && state != kStateOn) {
-    cwb_notifier_->Reset();
-  }
-#endif
 
   if (secure_event_ == kTUITransitionEnd && state == kStateOff) {
     SetPanelBrightness(cached_brightness_);
